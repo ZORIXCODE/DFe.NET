@@ -17,11 +17,17 @@ using System.Xml.Linq;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using DFe.Classes.Flags;
+using DFe.Classes.Entidades;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NFe.Classes.Informacoes.Detalhe;
+using NFe.Classes.Informacoes.Detalhe.Tributacao;
 using NFe.Classes.Informacoes.Detalhe.Tributacao.Compartilhado;
 using NFe.Classes.Informacoes.Detalhe.Tributacao.Compartilhado.Tipos;
 using NFe.Classes.Informacoes.Emitente;
+using NFe.Classes.Informacoes;
+using NFe.Classes.Informacoes.Identificacao;
+using NFe.Classes.Informacoes.Identificacao.Tipos;
+using NFe.Classes.Informacoes.Total;
 using NFe.Classes.Informacoes.Total.IbsCbs;
 using GrupoSimplesItem = NFe.Classes.Informacoes.Detalhe.Tributacao.Compartilhado.gTribSN;
 using GrupoSimplesTotal = NFe.Classes.Informacoes.Total.IbsCbs.gTribSN;
@@ -156,6 +162,111 @@ public class NotaTecnica2026005Testes
         ValidarFragmento(imposto, "IBSCBS", false);
     }
 
+    /// <summary>Verifica que os grupos do item e do total coexistem na serialização do documento inteiro.</summary>
+    [DataTestMethod]
+    [DataRow(ModeloDocumento.NFe)]
+    [DataRow(ModeloDocumento.NFCe)]
+    public void DadoDocumentoCompletoQuandoSerializarEntaoDeveConterItemETotalDoSimples(ModeloDocumento modelo)
+    {
+        var documento = new global::NFe.Classes.NFe
+        {
+            infNFe = new infNFe
+            {
+                versao = "4.00",
+                ide = new ide
+                {
+                    cUF = Estado.SP,
+                    mod = modelo,
+                    tpEmis = TipoEmissao.teNormal,
+                    tpAmb = TipoAmbiente.Homologacao,
+                    finNFe = FinalidadeNFe.fnNormal,
+                    tpNF = TipoNFe.tnSaida,
+                    tpImp = TipoImpressao.tiRetrato
+                },
+                det = new List<det>
+                {
+                    new()
+                    {
+                        nItem = 1,
+                        prod = Produto(),
+                        imposto = new imposto
+                        {
+                            IBSCBS = new IBSCBS
+                            {
+                                CST = CST.Cst000,
+                                cClassTrib = "000001",
+                                gTribSN = new GrupoSimplesItem
+                                {
+                                    gCBSSN = new gCBSSN { pCBSSN = 0.9m, vCBSSN = 0.09m }
+                                }
+                            }
+                        }
+                    }
+                },
+                total = new total
+                {
+                    IBSCBSTot = new IBSCBSTot
+                    {
+                        vBCIBSCBS = 10m,
+                        gTribSN = new GrupoSimplesTotal { vIBSSN = 0m, vCBSSN = 0.09m }
+                    }
+                }
+            }
+        };
+
+        var xml = Serializar(documento, "NFe");
+        var namespaceNFe = XNamespace.Get(NamespaceNFe);
+        Assert.AreEqual(((int)modelo).ToString(), xml.Descendants(namespaceNFe + "mod").Single().Value);
+        Assert.AreEqual("0.09", xml.Descendants(namespaceNFe + "imposto")
+            .Single().Descendants(namespaceNFe + "gTribSN").Single()
+            .Element(namespaceNFe + "gCBSSN")?.Element(namespaceNFe + "vCBSSN")?.Value);
+        Assert.AreEqual("0.09", xml.Descendants(namespaceNFe + "IBSCBSTot")
+            .Single().Element(namespaceNFe + "gTribSN")?.Element(namespaceNFe + "vCBSSN")?.Value);
+    }
+
+    /// <summary>Verifica o mesmo tipo de composição da NT para NF-e e NFC-e no schema distribuído.</summary>
+    [DataTestMethod]
+    [DataRow("TTribNFe")]
+    [DataRow("TTribNFCe")]
+    public void DadoSchemaQuandoConsultarModeloEntaoDeveAceitarGrupoDoSimples(string tipoModelo)
+    {
+        var schemas = CarregarSchemas();
+        var tipo = schemas.GlobalTypes[new XmlQualifiedName(tipoModelo, NamespaceNFe)] as XmlSchemaComplexType;
+        Assert.IsNotNull(tipo);
+        var sequencia = tipo.ContentTypeParticle as XmlSchemaSequence;
+        Assert.IsNotNull(sequencia);
+        var grupo = sequencia.Items.OfType<XmlSchemaElement>().SingleOrDefault(x => x.Name == "gTribSN");
+        Assert.IsNotNull(grupo);
+        Assert.AreEqual("TTribSN", grupo.SchemaTypeName.Name);
+
+        var imposto = Serializar(new IBSCBS
+        {
+            CST = CST.Cst000,
+            cClassTrib = "000001",
+            gTribSN = new GrupoSimplesItem
+            {
+                gCBSSN = new gCBSSN { pCBSSN = 0.9m, vCBSSN = 0.09m }
+            }
+        }, "IBSCBS");
+        var esquemaTeste = new XmlSchema
+        {
+            TargetNamespace = NamespaceNFe,
+            ElementFormDefault = XmlSchemaForm.Qualified
+        };
+        esquemaTeste.Items.Add(new XmlSchemaElement
+        {
+            Name = "IBSCBS",
+            SchemaTypeName = new XmlQualifiedName(tipoModelo, NamespaceNFe)
+        });
+        schemas.Add(esquemaTeste);
+        schemas.Compile();
+        var elemento = schemas.GlobalElements[new XmlQualifiedName("IBSCBS", NamespaceNFe)] as XmlSchemaElement;
+        Assert.IsNotNull(elemento);
+        var erros = new List<string>();
+        imposto.Validate(elemento, schemas, (_, evento) => erros.Add(evento.Message), true);
+        Assert.AreEqual(0, erros.Count, string.Join(Environment.NewLine, erros));
+    }
+
     /// <summary>Serializa um objeto XML da NF-e.</summary>
     private static XElement Serializar<T>(T objeto, string nome)
     {
@@ -176,14 +287,7 @@ public class NotaTecnica2026005Testes
     /// <summary>Valida o fragmento serializado com o schema da NF-e.</summary>
     private static void ValidarFragmento(XElement xml, string nome, bool deveRejeitar)
     {
-        var pasta = new DirectoryInfo(AppContext.BaseDirectory);
-        while (pasta != null && !Directory.Exists(Path.Combine(pasta.FullName, "NFe.AppTeste", "Schemas")))
-            pasta = pasta.Parent;
-        Assert.IsNotNull(pasta);
-
-        var schemas = new XmlSchemaSet { XmlResolver = new XmlUrlResolver() };
-        schemas.Add(NamespaceNFe, Path.Combine(pasta.FullName, "NFe.AppTeste", "Schemas", "nfe_v4.00.xsd"));
-        schemas.Compile();
+        var schemas = CarregarSchemas();
         var raiz = schemas.GlobalElements[new XmlQualifiedName("NFe", NamespaceNFe)];
         var visitados = new HashSet<XmlSchemaObject>();
         XmlSchemaElement? Buscar(XmlSchemaObject? objeto)
@@ -207,5 +311,24 @@ public class NotaTecnica2026005Testes
         xml.Validate(fragmento, schemas, (_, evento) => erros.Add(evento.Message), true);
         if (deveRejeitar) Assert.IsTrue(erros.Count > 0, "O schema aceitou um grupo do Simples sem CBS.");
         else Assert.AreEqual(0, erros.Count, string.Join(Environment.NewLine, erros));
+    }
+
+    /// <summary>Carrega e compila o schema de NF-e distribuído com o projeto.</summary>
+    private static XmlSchemaSet CarregarSchemas()
+    {
+        var diretorioSchemas = Environment.GetEnvironmentVariable("NFE_TEST_SCHEMAS_DIRECTORY");
+        if (string.IsNullOrWhiteSpace(diretorioSchemas))
+        {
+            var pasta = new DirectoryInfo(AppContext.BaseDirectory);
+            while (pasta != null && !Directory.Exists(Path.Combine(pasta.FullName, "NFe.AppTeste", "Schemas")))
+                pasta = pasta.Parent;
+            Assert.IsNotNull(pasta);
+            diretorioSchemas = Path.Combine(pasta.FullName, "NFe.AppTeste", "Schemas");
+        }
+
+        var schemas = new XmlSchemaSet { XmlResolver = new XmlUrlResolver() };
+        schemas.Add(NamespaceNFe, Path.Combine(diretorioSchemas, "nfe_v4.00.xsd"));
+        schemas.Compile();
+        return schemas;
     }
 }

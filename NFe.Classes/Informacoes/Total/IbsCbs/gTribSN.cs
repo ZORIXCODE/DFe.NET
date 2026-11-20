@@ -26,9 +26,12 @@
 /* http://www.opensource.org/licenses/lgpl-license.php                          */
 /********************************************************************************/
 
+using System.Xml.Serialization;
+
 namespace NFe.Classes.Informacoes.Total.IbsCbs
 {
     /// <summary>W59h - Totais do IBS e da CBS para optantes do Simples Nacional.</summary>
+    [XmlType(TypeName = "gTribSNTotal")]
     public class gTribSN
     {
         private decimal _vIBSSN;

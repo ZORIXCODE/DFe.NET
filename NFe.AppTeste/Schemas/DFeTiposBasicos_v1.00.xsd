@@ -318,6 +318,11 @@
 				<xs:element name="gIBSCBS" type="TCIBS_NFe"/>
 				<xs:element name="gIBSCBSMono" type="TMonofasia"/>
 			</xs:choice>
+			<xs:element name="gTribSN" type="TTribSN" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Grupo de informações da composição do valor do IBS e da CBS para o Simples Nacional</xs:documentation>
+				</xs:annotation>
+			</xs:element>
 		</xs:sequence>
 	</xs:complexType>
 	<xs:complexType name="TTribNFe">
@@ -354,30 +359,10 @@
 					</xs:annotation>
 				</xs:element>
 			</xs:choice>
-			<xs:element name="gTribSN" minOccurs="0">
+			<xs:element name="gTribSN" type="TTribSN" minOccurs="0">
 				<xs:annotation>
-					<xs:documentation>UB115a - Composição do IBS e da CBS para o Simples Nacional (NT 2026.005)</xs:documentation>
+					<xs:documentation>Grupo de informações da composição do valor do IBS e da CBS para o Simples Nacional</xs:documentation>
 				</xs:annotation>
-				<xs:complexType>
-					<xs:sequence>
-						<xs:element name="gIBSSN" minOccurs="0">
-							<xs:complexType>
-								<xs:sequence>
-									<xs:element name="pIBSSN" type="TDec_0302_04RTC"/>
-									<xs:element name="vIBSSN" type="TDec1302RTC"/>
-								</xs:sequence>
-							</xs:complexType>
-						</xs:element>
-						<xs:element name="gCBSSN">
-							<xs:complexType>
-								<xs:sequence>
-									<xs:element name="pCBSSN" type="TDec_0302_04RTC"/>
-									<xs:element name="vCBSSN" type="TDec1302RTC"/>
-								</xs:sequence>
-							</xs:complexType>
-						</xs:element>
-					</xs:sequence>
-				</xs:complexType>
 			</xs:element>
 			<xs:element name="gEstornoCred" type="TEstornoCred" minOccurs="0">
 				<xs:annotation>
@@ -1630,6 +1615,35 @@ OBS: Percentuais definidos no art. 450, § 1º, da LC 214/25 para o cálculo do 
 				<xs:annotation>
 					<xs:documentation>Valor do crédito presumido calculado sobre o saldo devedor apurado</xs:documentation>
 				</xs:annotation>
+			</xs:element>
+		</xs:sequence>
+	</xs:complexType>
+	<xs:complexType name="TTribSN">
+		<xs:annotation>
+			<xs:documentation>Tipo Detalhamento dos Tributos por Item</xs:documentation>
+		</xs:annotation>
+		<xs:sequence>
+			<xs:element name="gIBSSN" minOccurs="0">
+				<xs:annotation>
+					<xs:documentation>Grupo de informações da composição do valor do IBS para o Simples Nacional</xs:documentation>
+				</xs:annotation>
+				<xs:complexType>
+					<xs:sequence>
+						<xs:element name="pIBSSN" type="TDec_0302_04RTC"/>
+						<xs:element name="vIBSSN" type="TDec1302RTC"/>
+					</xs:sequence>
+				</xs:complexType>
+			</xs:element>
+			<xs:element name="gCBSSN">
+				<xs:annotation>
+					<xs:documentation>Grupo de informações da composição do valor da CBS para o Simples Nacional</xs:documentation>
+				</xs:annotation>
+				<xs:complexType>
+					<xs:sequence>
+						<xs:element name="pCBSSN" type="TDec_0302_04RTC"/>
+						<xs:element name="vCBSSN" type="TDec1302RTC"/>
+					</xs:sequence>
+				</xs:complexType>
 			</xs:element>
 		</xs:sequence>
 	</xs:complexType>
