@@ -37,9 +37,9 @@ namespace NFe.Classes.Informacoes.Detalhe.DeclaracaoImportacao
         private decimal? _vDescDi;
 
         /// <summary>
-        ///     I26 - Numero da Adição
+        ///     I26 - Numero da Adição. Não informar para DUImp (NT 2023.004).
         /// </summary>
-        public int nAdicao { get; set; }
+        public int? nAdicao { get; set; }
 
         /// <summary>
         ///     I27 - Numero sequencial do item dentro da Adição
@@ -69,6 +69,8 @@ namespace NFe.Classes.Informacoes.Detalhe.DeclaracaoImportacao
         {
             return vDescDI.HasValue;
         }
+
+        public bool ShouldSerializenAdicao() => nAdicao.HasValue;
 
         public bool ShouldSerializenDraw() => !string.IsNullOrEmpty(nDraw);
 
